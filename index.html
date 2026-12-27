@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chart renderer</title>
+<style>body{margin:0;background:#fff}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c" width="1600" height="900"></canvas>
+<script>
+window.draw = function (text) {
+  const candles = [], zones = [], ranges = [], levels = [];
+  let title = "";
+  for (const line of text.split("\n")) {
+    const type = line[0], body = line.slice(2);
+    if (type === "H") title = body.replace("|", "  ");
+    if (type === "C") {
+      const f = body.split(",");
+      const n = (i) => (f[i] ? Number(f[i]) : null);
+      candles.push({ t: n(0), o: n(1), h: n(2), l: n(3), c: n(4), v: [n(5), n(6), n(7)], marks: (f[8] || "").split(";").filter(Boolean) });
+    }
+    const f = body.split(",");
+    if (type === "Z") zones.push({ bull: f[0] === "BULL", lo: +f[1], hi: +f[2], start: +f[3], label: f[4] });
+    if (type === "R") ranges.push({ lo: +f[0], hi: +f[1], start: +f[2], end: f[3] ? +f[3] : null });
+    if (type === "L" && f[1]) levels.push({ name: f[0], p: +f[1] });
+  }
+  if (!candles.length) return;
+  const x = document.getElementById("c").getContext("2d");
+  const W = 1600, H = 900, L = 10, R = 90, T = 40, B = 30;
+  const low = Math.min(...candles.map((k) => k.l)), high = Math.max(...candles.map((k) => k.h));
+  const pad = (high - low) * 0.12 || high * 0.01, min = low - pad, max = high + pad;
+  const step = (W - L - R) / (candles.length + 8);
+  const X = (i) => L + i * step + step / 2;
+  const Y = (p) => T + ((max - p) / (max - min)) * (H - T - B);
+  const at = (t) => { const i = candles.findIndex((k) => k.t >= t); return i < 0 ? candles.length - 1 : i; };
+  const line = (x1, y1, x2, y2, color, width = 1, dash = []) => {
+    x.strokeStyle = color; x.lineWidth = width; x.setLineDash(dash);
+    x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); x.setLineDash([]);
+  };
+  const box = (x1, x2, hi, lo, fill, edge) => {
+    x.fillStyle = fill; x.strokeStyle = edge; x.lineWidth = 1;
+    x.fillRect(x1, Y(hi), x2 - x1, Math.max(1, Y(lo) - Y(hi)));
+    x.strokeRect(x1, Y(hi), x2 - x1, Math.max(1, Y(lo) - Y(hi)));
+  };
+  const write = (s, px, py, color, size = 12) => { x.fillStyle = color; x.font = size + "px sans-serif"; x.fillText(s, px, py); };
+
+  x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+  for (let i = 0; i <= 8; i++) {
+    const p = min + ((max - min) * i) / 8;
+    line(L, Y(p), W - R, Y(p), "#eee");
+    write(p.toFixed(4), W - R + 8, Y(p) + 4, "#555");
+  }
+  const every = Math.ceil(candles.length / 8);
+  candles.forEach((k, i) => {
+    if (i % every === 0) write(new Date(k.t * 1000).toISOString().slice(5, 16).replace("T", " "), X(i), H - 10, "#555");
+  });
+
+  x.save(); x.beginPath(); x.rect(L, T, W - L - R, H - T - B); x.clip();
+  for (const r of ranges) box(X(at(r.start)), r.end ? X(at(r.end)) : X(candles.length - 1), r.hi, r.lo, "rgba(156,39,176,0.08)", "#ba68c8");
+  for (const z of zones) {
+    const x1 = X(at(z.start));
+    box(x1, W - R, z.hi, z.lo, z.bull ? "rgba(8,153,129,0.18)" : "rgba(242,54,69,0.18)", z.bull ? "#089981" : "#f23645");
+    write(z.label, x1 + 6, (Y(z.hi) + Y(z.lo)) / 2 + 4, "#666", 11);
+  }
+  candles.forEach((k, i) => {
+    const color = k.c >= k.o ? "#4caf50" : "#000";
+    line(X(i), Y(k.h), X(i), Y(k.l), color);
+    x.fillStyle = color;
+    x.fillRect(X(i) - step * 0.35, Y(Math.max(k.o, k.c)), step * 0.7, Math.max(1, Math.abs(Y(k.o) - Y(k.c))));
+  });
+  ["#2962ff", "#999", "#444"].forEach((color, n) => {
+    for (let i = 1; i < candles.length; i++) {
+      const a = candles[i - 1].v[n], b = candles[i].v[n];
+      if (a !== null && b !== null) line(X(i - 1), Y(a), X(i), Y(b), color, 2);
+    }
+  });
+  candles.forEach((k, i) => k.marks.forEach((m) => {
+    const [name, price] = m.split(" ");
+    const color = /BULL|LOW/.test(name) ? "#089981" : "#f23645";
+    line(X(i - 6), Y(+price), X(i), Y(+price), color);
+    write(name.split("_")[0], X(i - 6), Y(+price) - 3, color, 10);
+  }));
+  for (const v of levels) {
+    line(L, Y(v.p), W - R, Y(v.p), "#888", 1, v.name === "CHoCH" ? [6, 5] : []);
+    write(v.name, W - R - 50, Y(v.p) - 4, "#555");
+  }
+  x.restore();
+  write(title + "   (UTC)   VWAP: blue daily, grey weekly, dark monthly", L, 24, "#000", 16);
+  document.body.dataset.ready = "1";
+};
+</script>
+</body>
+</html>
