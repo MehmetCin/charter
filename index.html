@@ -92,7 +92,17 @@ window.draw = function (text) {
     write(v.name, W - R - 50, Y(v.p) - 4, "#555");
   }
   x.restore();
-  write(title + "   (UTC)   VWAP: blue daily, grey weekly, dark monthly", L, 24, "#000", 16);
+  const head = title + "   (UTC)   VWAP";
+  write(head, L, 26, "#000", 16);
+  let lx = L + x.measureText(head).width + 18;
+  [["#2962ff", "Daily"], ["#999", "Weekly"], ["#444", "Monthly"]].forEach(([color, name]) => {
+    x.strokeStyle = "#bbb"; x.lineWidth = 1;
+    x.beginPath(); x.roundRect(lx + 0.5, 9.5, 22, 22, 5); x.stroke();
+    x.fillStyle = color;
+    x.beginPath(); x.roundRect(lx + 5, 14, 13, 13, 2); x.fill();
+    write(name, lx + 29, 26, "#000", 16);
+    lx += 29 + x.measureText(name).width + 18;
+  });
   document.body.dataset.ready = "1";
 };
 </script>
