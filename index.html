@@ -21,8 +21,8 @@ window.draw = function (text) {
     }
     const f = body.split(",");
     if (type === "Z") zones.push({ bull: f[0] === "BULL", lo: +f[1], hi: +f[2], start: +f[3], label: f[4] });
-    if (type === "R") ranges.push({ lo: +f[0], hi: +f[1], start: +f[2], end: f[3] ? +f[3] : null });
-    if (type === "L" && f[1]) levels.push({ name: f[0], p: +f[1] });
+    if (type === "R") ranges.push({ lo: +f[0], hi: +f[1], start: +f[2], end: f[3] ? +f[3] : null, dir: +(f[4] || 0) });
+    if (type === "L" && f[1]) levels.push({ name: f[0], p: +f[1], start: +(f[2] || 0) });
   }
   if (!candles.length) return;
   const x = document.getElementById("c").getContext("2d");
@@ -75,13 +75,20 @@ window.draw = function (text) {
     }
   });
   candles.forEach((k, i) => k.marks.forEach((m) => {
-    const [name, price] = m.split(" ");
+    const [name, price, t] = m.split(" ");
     const color = /BULL|LOW/.test(name) ? "#089981" : "#f23645";
-    line(X(i - 6), Y(+price), X(i), Y(+price), color);
-    write(name.split("_")[0], X(i - 6), Y(+price) - 3, color, 10);
+    if (name.startsWith("SWING")) {
+      if (+t < candles[0].t) return;
+      x.fillStyle = name.includes("LOW") ? "rgba(8,153,129,0.5)" : "rgba(242,54,69,0.5)";
+      x.beginPath(); x.arc(X(at(+t)), Y(+price), 5, 0, 2 * Math.PI); x.fill();
+      return;
+    }
+    const from = t ? X(at(+t)) : X(i - 6);
+    line(from, Y(+price), X(i), Y(+price), color, 1, name.startsWith("CHOCH") ? [6, 5] : []);
+    write(name.split("_")[0].replace("CHOCH", "CHoCH"), (from + X(i)) / 2 - 14, Y(+price) - 3, color, 10);
   }));
   for (const v of levels) {
-    line(L, Y(v.p), W - R, Y(v.p), "#888", 1, v.name === "CHoCH" ? [6, 5] : []);
+    line(v.start ? X(at(v.start)) : L, Y(v.p), W - R, Y(v.p), "#888", 1, v.name === "CHoCH" ? [6, 5] : []);
     write(v.name, W - R - 50, Y(v.p) - 4, "#555");
   }
   x.restore();
