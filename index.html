@@ -92,7 +92,7 @@ window.draw = function (text) {
     write(v.name, W - R - 50, Y(v.p) - 4, "#555");
   }
   x.restore();
-  const head = title + "   (UTC)   VWAP";
+  const head = title + "   " + candles.length + " bars   (UTC)   VWAP";
   write(head, L, 26, "#000", 16);
   let lx = L + x.measureText(head).width + 18;
   [["#2962ff", "Daily"], ["#999", "Weekly"], ["#444", "Monthly"]].forEach(([color, name]) => {
